@@ -46,7 +46,7 @@ export PATH="$CARGO_HOME/bin:$PATH"
 
 ## Releases and updates
 
-Releases are created by pushing a version tag such as `v0.1.0`. The tag must match the versions in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
+Releases are created by pushing a version tag such as `vX.Y.Z`. The tag must match the versions in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
 
 Before the first release:
 

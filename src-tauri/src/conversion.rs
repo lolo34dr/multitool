@@ -13,6 +13,8 @@ use tauri::{AppHandle, Manager};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+use crate::image_conversion::save_ico;
+
 const IMAGE_INPUTS: &[&str] = &[
     "png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "ico",
 ];
@@ -27,7 +29,6 @@ const DOCUMENT_INPUTS: &[&str] = &[
 ];
 const MAX_ARCHIVE_ENTRIES: usize = 100_000;
 const MAX_ARCHIVE_BYTES: u64 = 10 * 1024 * 1024 * 1024;
-
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FormatOption {
@@ -366,12 +367,22 @@ fn convert_image(
         .decode()
         .map_err(|error| format!("Could not decode the image: {error}"))?;
     let output_path = unique_file_path(output_directory, input_path, output_format);
-    let save_result = if format == ImageFormat::Jpeg {
-        image.to_rgb8().save_with_format(&output_path, format)
+    let save_result = if format == ImageFormat::Ico {
+        save_ico(&image, &output_path)
+    } else if format == ImageFormat::Jpeg {
+        image
+            .to_rgb8()
+            .save_with_format(&output_path, format)
+            .map_err(|error| format!("Could not write the converted image: {error}"))
     } else {
-        image.save_with_format(&output_path, format)
+        image
+            .save_with_format(&output_path, format)
+            .map_err(|error| format!("Could not write the converted image: {error}"))
     };
-    save_result.map_err(|error| format!("Could not write the converted image: {error}"))?;
+    if let Err(error) = save_result {
+        let _ = fs::remove_file(&output_path);
+        return Err(error);
+    }
     Ok(output_path)
 }
 

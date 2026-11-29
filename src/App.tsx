@@ -41,6 +41,16 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(value >= 10 ? 0 : 1)} ${unit}`;
 }
 
+function getErrorMessage(cause: unknown, fallback: string): string {
+  if (typeof cause === "string" && cause.trim()) return cause;
+  if (cause instanceof Error && cause.message.trim()) return cause.message;
+  if (cause && typeof cause === "object" && "message" in cause) {
+    const message = cause.message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return fallback;
+}
+
 function categoryLabel(category: string): string {
   const labels: Record<string, string> = {
     image: "Image",
@@ -146,7 +156,7 @@ function App() {
         });
       }
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "The update check failed.";
+      const message = getErrorMessage(cause, "The update check failed.");
       setError(`Could not check for updates: ${message}`);
     } finally {
       setUpdateBusy(false);
@@ -171,7 +181,7 @@ function App() {
       setOutputDirectory("");
     } catch (cause) {
       setFileInfo(null);
-      setError(cause instanceof Error ? cause.message : "This file could not be opened.");
+      setError(getErrorMessage(cause, "This file could not be opened."));
     }
   }
 
@@ -193,7 +203,7 @@ function App() {
       });
       setResult(conversion);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The conversion failed.");
+      setError(getErrorMessage(cause, "The conversion failed."));
     } finally {
       setConverting(false);
     }
@@ -214,7 +224,7 @@ function App() {
       await update.downloadAndInstall();
       await relaunch();
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "The update could not be installed.";
+      const message = getErrorMessage(cause, "The update could not be installed.");
       setError(`Could not install the update: ${message}`);
     } finally {
       setUpdateBusy(false);

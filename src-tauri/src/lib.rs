@@ -1,4 +1,5 @@
 mod conversion;
+mod image_conversion;
 
 #[tauri::command]
 fn get_app_version(app: tauri::AppHandle) -> String {
