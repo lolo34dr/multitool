@@ -110,6 +110,25 @@ fn formats_for_file(
     app: &AppHandle,
     extension: &str,
 ) -> (&'static str, Vec<FormatOption>, Option<String>) {
+    let ffmpeg_available = if VIDEO_INPUTS.contains(&extension) || AUDIO_INPUTS.contains(&extension)
+    {
+        ffmpeg_path(app).is_some()
+    } else {
+        false
+    };
+    let libreoffice_available = if DOCUMENT_INPUTS.contains(&extension) {
+        libreoffice_path().is_some()
+    } else {
+        false
+    };
+    formats_for_file_with_capabilities(extension, ffmpeg_available, libreoffice_available)
+}
+
+fn formats_for_file_with_capabilities(
+    extension: &str,
+    ffmpeg_available: bool,
+    libreoffice_available: bool,
+) -> (&'static str, Vec<FormatOption>, Option<String>) {
     if extension == "zip" {
         return (
             "archive",
@@ -132,13 +151,13 @@ fn formats_for_file(
             .filter(|format| format.value != current)
             .collect()
     } else if VIDEO_INPUTS.contains(&extension) {
-        if ffmpeg_path(app).is_some() {
+        if ffmpeg_available {
             media_video_output_formats()
         } else {
             Vec::new()
         }
     } else if AUDIO_INPUTS.contains(&extension) {
-        if ffmpeg_path(app).is_some() {
+        if ffmpeg_available {
             media_audio_output_formats()
                 .into_iter()
                 .filter(|format| format.value != extension)
@@ -147,7 +166,7 @@ fn formats_for_file(
             Vec::new()
         }
     } else if DOCUMENT_INPUTS.contains(&extension) {
-        if libreoffice_path().is_some() {
+        if libreoffice_available {
             document_output_formats()
                 .into_iter()
                 .filter(|format| {
@@ -174,12 +193,12 @@ fn formats_for_file(
     let capability_message = if VIDEO_INPUTS.contains(&extension)
         || AUDIO_INPUTS.contains(&extension)
     {
-        if ffmpeg_path(app).is_none() {
+        if !ffmpeg_available {
             Some("Audio and video conversions require FFmpeg 4.4 or newer. A release build includes it; local development can use a system installation.".to_string())
         } else {
             None
         }
-    } else if DOCUMENT_INPUTS.contains(&extension) && libreoffice_path().is_none() {
+    } else if DOCUMENT_INPUTS.contains(&extension) && !libreoffice_available {
         Some("Office document conversion requires LibreOffice. Install it to enable document formats; ZIP archiving is available without it.".to_string())
     } else if category == "other" {
         Some("No direct converter is available for this extension yet. You can still package the file as a ZIP archive.".to_string())
@@ -191,6 +210,10 @@ fn formats_for_file(
     formats.push(format_option("tar.gz", "TAR.GZ archive"));
     (category, formats, capability_message)
 }
+
+#[cfg(test)]
+#[path = "conversion_tests.rs"]
+mod tests;
 
 fn image_output_formats() -> Vec<FormatOption> {
     vec![
@@ -408,6 +431,15 @@ fn convert_media(
     let ffmpeg = ffmpeg_path(app).ok_or_else(|| {
         "FFmpeg could not be found. Install FFmpeg 4.4 or newer, then try again.".to_string()
     })?;
+    convert_media_with_ffmpeg(&ffmpeg, input_path, output_directory, output_format)
+}
+
+fn convert_media_with_ffmpeg(
+    ffmpeg: &Path,
+    input_path: &Path,
+    output_directory: &Path,
+    output_format: &str,
+) -> Result<PathBuf, String> {
     let output_path = unique_file_path(output_directory, input_path, output_format);
     let mut command = Command::new(ffmpeg);
     command
@@ -527,8 +559,10 @@ fn convert_document(
     }
 
     let final_path = unique_file_path(output_directory, input_path, output_format);
-    fs::rename(&expected_output, &final_path)
-        .map_err(|error| format!("Could not save the converted document: {error}"))?;
+    if let Err(error) = fs::rename(&expected_output, &final_path) {
+        let _ = fs::remove_dir_all(&staging_directory);
+        return Err(format!("Could not save the converted document: {error}"));
+    }
     let _ = fs::remove_dir_all(&staging_directory);
     Ok(final_path)
 }
@@ -756,7 +790,7 @@ fn output_file_name(input_path: &Path, extension: &str) -> String {
         .file_stem()
         .and_then(OsStr::to_str)
         .unwrap_or("converted-file");
-    format!("{stem}-converted.{extension}")
+    format!("{stem}.{extension}")
 }
 
 fn create_unique_directory(parent: &Path, prefix: &str) -> Result<PathBuf, String> {

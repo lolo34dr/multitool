@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
+import { version as packageVersion } from "../package.json";
 import {
   Archive,
   ArrowDownToLine,
@@ -69,7 +70,7 @@ function App() {
   const [converting, setConverting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ConversionResult | null>(null);
-  const [version, setVersion] = useState("0.1.0");
+  const [version, setVersion] = useState(packageVersion);
   const [update, setUpdate] = useState<Update | null>(null);
   const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
   const [updateBusy, setUpdateBusy] = useState(false);
