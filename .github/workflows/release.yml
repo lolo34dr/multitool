@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release metadata
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check release tag against application versions
+        run: npm run check:release -- "${GITHUB_REF_NAME}"
+
+      - name: Check updater public key
+        run: npm run check:updater
+
+      - name: Require updater signing secrets
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Set the TAURI_SIGNING_PRIVATE_KEY repository secret before creating a release."
+            exit 1
+          fi
+
+  release:
+    name: Build ${{ matrix.platform }} release
+    needs: validate
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: --bundles appimage,deb
+          - platform: windows-latest
+            args: --bundles nsis
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Linux desktop prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes build-essential curl file libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev
+
+      - name: Install Windows FFmpeg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ffmpeg --yes --no-progress
+          $ffmpegPath = Get-ChildItem (Join-Path $env:ChocolateyInstall "lib/ffmpeg") -Filter "ffmpeg.exe" -Recurse -ErrorAction Stop |
+            Where-Object { $_.Directory.Name -eq "bin" } |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $ffmpegPath) { throw "The FFmpeg package did not contain ffmpeg.exe in a bin directory." }
+          New-Item -ItemType Directory -Force -Path "src-tauri/resources" | Out-Null
+          Copy-Item $ffmpegPath "src-tauri/resources/ffmpeg.exe" -Force
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy,rustfmt
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Generate application icons
+        run: npx tauri icon src-tauri/icons/app-icon.svg --output src-tauri/icons
+
+      - name: Build and upload signed updater artifacts
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: MultiTool ${{ github.ref_name }}
+          releaseBody: See the release notes and supported-format guide in the repository.
+          releaseDraft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          uploadUpdaterJson: true
+          args: ${{ matrix.args }}
+
+      - name: Package Windows portable release
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $portable = Join-Path $env:RUNNER_TEMP "multitool-portable"
+          New-Item -ItemType Directory -Force -Path (Join-Path $portable "resources") | Out-Null
+          Copy-Item "src-tauri/target/release/multitool.exe" $portable -Force
+          Copy-Item "src-tauri/resources/ffmpeg.exe" (Join-Path $portable "resources/ffmpeg.exe") -Force
+          Set-Content -Path (Join-Path $portable ".multitool-portable") -Value $env:RELEASE_TAG -NoNewline
+          $archive = Join-Path $env:RUNNER_TEMP "MultiTool-$env:RELEASE_TAG-windows-x64-portable.zip"
+          tar.exe -a -c -f $archive -C $portable .
+          gh release upload $env:RELEASE_TAG $archive --clobber
+
+  publish:
+    name: Publish GitHub release
+    needs: release
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Publish draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release edit "$RELEASE_TAG" --draft=false
