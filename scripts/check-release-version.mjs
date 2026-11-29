@@ -12,7 +12,8 @@ const versions = {
   cargoToml: cargoPackage?.[1],
   tauriConfig: tauriConfig.version,
 };
-const tag = process.argv[2] ?? process.env.GITHUB_REF_NAME ?? `v${versions.packageJson}`;
+const workflowTag = process.env.GITHUB_REF_TYPE === "tag" ? process.env.GITHUB_REF_NAME : undefined;
+const tag = process.argv[2] ?? workflowTag ?? `v${versions.packageJson}`;
 
 if (!tag || !/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag)) {
   console.error("Release tags must use semantic versioning, for example v0.1.0.");
