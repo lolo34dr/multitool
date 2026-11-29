@@ -1,7 +1,5 @@
 mod conversion;
 
-use tauri::Manager;
-
 #[tauri::command]
 fn get_app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
@@ -11,6 +9,7 @@ fn get_app_version(app: tauri::AppHandle) -> String {
 fn updater_is_configured(app: tauri::AppHandle) -> bool {
     app.config()
         .plugins
+        .0
         .get("updater")
         .and_then(|config| config.get("pubkey"))
         .and_then(serde_json::Value::as_str)

@@ -2415,6 +2415,7 @@ dependencies = [
  "flate2",
  "image",
  "serde",
+ "serde_json",
  "tar",
  "tauri",
  "tauri-build",

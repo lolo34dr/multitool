@@ -67,8 +67,23 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install ffmpeg --yes --no-progress
-          $ffmpegPath = Get-ChildItem (Join-Path $env:ChocolateyInstall "lib/ffmpeg") -Filter "ffmpeg.exe" -Recurse -ErrorAction Stop |
+          $ffmpegInstalled = $false
+          for ($attempt = 1; $attempt -le 4; $attempt++) {
+            choco install ffmpeg --yes --no-progress
+            $installExitCode = $LASTEXITCODE
+            if ($installExitCode -eq 0) {
+              $ffmpegInstalled = $true
+              break
+            }
+            if ($attempt -lt 4) {
+              $retryDelay = 10 * $attempt
+              Write-Warning "Chocolatey failed with exit code $installExitCode; retrying in $retryDelay seconds ($attempt/4)."
+              Start-Sleep -Seconds $retryDelay
+            }
+          }
+          if (-not $ffmpegInstalled) { throw "Chocolatey could not install FFmpeg after four attempts." }
+          $chocolateyLib = Join-Path $env:ChocolateyInstall "lib"
+          $ffmpegPath = Get-ChildItem $chocolateyLib -Filter "ffmpeg.exe" -Recurse -File -ErrorAction SilentlyContinue |
             Where-Object { $_.Directory.Name -eq "bin" } |
             Select-Object -First 1 -ExpandProperty FullName
           if (-not $ffmpegPath) { throw "The FFmpeg package did not contain ffmpeg.exe in a bin directory." }
