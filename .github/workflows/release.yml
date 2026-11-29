@@ -67,28 +67,30 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $ffmpegInstalled = $false
-          for ($attempt = 1; $attempt -le 4; $attempt++) {
-            choco install ffmpeg --yes --no-progress
-            $installExitCode = $LASTEXITCODE
-            if ($installExitCode -eq 0) {
-              $ffmpegInstalled = $true
-              break
-            }
-            if ($attempt -lt 4) {
-              $retryDelay = 10 * $attempt
-              Write-Warning "Chocolatey failed with exit code $installExitCode; retrying in $retryDelay seconds ($attempt/4)."
-              Start-Sleep -Seconds $retryDelay
-            }
+          $ffmpegArchiveName = "ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip"
+          $ffmpegRelease = "autobuild-2026-11-29-12-41"
+          $ffmpegExpectedHash = "46b093e55b410f03e94479fe810a377a123be5339aa55bd61cf3ba9158972183"
+          $ffmpegArchive = Join-Path $env:RUNNER_TEMP $ffmpegArchiveName
+          $ffmpegExtract = Join-Path $env:RUNNER_TEMP "multitool-ffmpeg"
+          $ffmpegUrl = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/$ffmpegRelease/$ffmpegArchiveName"
+
+          Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegArchive
+          $actualHash = (Get-FileHash -Path $ffmpegArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne $ffmpegExpectedHash) {
+            throw "FFmpeg archive checksum mismatch: expected $ffmpegExpectedHash, received $actualHash."
           }
-          if (-not $ffmpegInstalled) { throw "Chocolatey could not install FFmpeg after four attempts." }
-          $chocolateyLib = Join-Path $env:ChocolateyInstall "lib"
-          $ffmpegPath = Get-ChildItem $chocolateyLib -Filter "ffmpeg.exe" -Recurse -File -ErrorAction SilentlyContinue |
+
+          Expand-Archive -Path $ffmpegArchive -DestinationPath $ffmpegExtract -Force
+          $ffmpegPath = Get-ChildItem $ffmpegExtract -Filter "ffmpeg.exe" -Recurse -File |
             Where-Object { $_.Directory.Name -eq "bin" } |
             Select-Object -First 1 -ExpandProperty FullName
-          if (-not $ffmpegPath) { throw "The FFmpeg package did not contain ffmpeg.exe in a bin directory." }
+          if (-not $ffmpegPath) { throw "The verified FFmpeg archive did not contain ffmpeg.exe in a bin directory." }
+
+          $ffmpegLicense = Join-Path (Split-Path (Split-Path $ffmpegPath -Parent) -Parent) "LICENSE.txt"
+          if (-not (Test-Path $ffmpegLicense -PathType Leaf)) { throw "The verified FFmpeg archive did not contain LICENSE.txt." }
           New-Item -ItemType Directory -Force -Path "src-tauri/resources" | Out-Null
           Copy-Item $ffmpegPath "src-tauri/resources/ffmpeg.exe" -Force
+          Copy-Item $ffmpegLicense "src-tauri/resources/FFmpeg-LICENSE.txt" -Force
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -131,7 +133,7 @@ jobs:
           $portable = Join-Path $env:RUNNER_TEMP "multitool-portable"
           New-Item -ItemType Directory -Force -Path (Join-Path $portable "resources") | Out-Null
           Copy-Item "src-tauri/target/release/multitool.exe" $portable -Force
-          Copy-Item "src-tauri/resources/ffmpeg.exe" (Join-Path $portable "resources/ffmpeg.exe") -Force
+          Copy-Item "src-tauri/resources/*" (Join-Path $portable "resources") -Force
           Set-Content -Path (Join-Path $portable ".multitool-portable") -Value $env:RELEASE_TAG -NoNewline
           $archive = Join-Path $env:RUNNER_TEMP "MultiTool-$env:RELEASE_TAG-windows-x64-portable.zip"
           tar.exe -a -c -f $archive -C $portable .
