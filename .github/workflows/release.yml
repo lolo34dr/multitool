@@ -104,7 +104,7 @@ jobs:
           releaseBody: See the release notes and supported-format guide in the repository.
           releaseDraft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
-          uploadUpdaterJson: true
+          includeUpdaterJson: true
           args: ${{ matrix.args }}
 
       - name: Package Windows portable release
