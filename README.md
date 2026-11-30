@@ -48,13 +48,6 @@ export PATH="$CARGO_HOME/bin:$PATH"
 
 Releases are created by pushing a version tag such as `vX.Y.Z`. The tag must match the versions in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
 
-Before the first release:
-
-1. Create a private directory and generate a Tauri updater key pair with `mkdir -p ~/.tauri && npx tauri signer generate --write-keys ~/.tauri/multitool.key`.
-2. Replace the placeholder at `plugins.updater.pubkey` in `src-tauri/tauri.conf.json` with the generated public key.
-3. Add the private key contents and its password to the GitHub repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Never commit the private key.
-4. Push a matching `vX.Y.Z` tag.
-
 The release workflow builds a Windows NSIS installer, a Windows portable ZIP, a Linux AppImage, and a Linux Debian package. Signed updater artifacts are published alongside the release. The Windows installer downloads WebView2 when needed. The portable ZIP expects the WebView2 Evergreen Runtime to already be installed, checks for updates, and links to the new portable archive; replacing a running portable executable safely requires a manual refresh. Installed Windows builds and Linux AppImages can apply signed updates in-app. Debian package updates are managed by the distribution's package manager.
 
 ## Format support and limitations
