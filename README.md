@@ -16,8 +16,6 @@
   </p>
 </div>
 
-![Lines of Code: 2055 · Lines of Comments: 1 · Repo Size: 259 KiB · Release Downloads: 62](repo-metrics.svg)
-
 [Releases](https://github.com/lolo34dr/multitool/releases)
 
 ## Why I made it
