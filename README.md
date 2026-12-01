@@ -20,8 +20,6 @@
 
 [Releases](https://github.com/lolo34dr/multitool/releases)
 
-<sub>Snapshot: 2026-12-01 · Source lines counted with cloc, excluding common dependency and build directories. Downloads count GitHub release assets.</sub>
-
 ## Why I made it
 
 Small file tasks often mean hunting for another website, handing it a file, and navigating a pile of ads. MultiTool brings common conversions into one clean desktop workspace. Your files stay on your device; conversion happens locally.
