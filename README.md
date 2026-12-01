@@ -16,9 +16,9 @@
   </p>
 </div>
 
-![Coding Time: not tracked · Lines of Code: 2055 · Lines of Comments: 1 · Repo Size: 259 KiB · Views: GitHub Traffic · Release Downloads: 62](repo-metrics.svg)
+![Lines of Code: 2055 · Lines of Comments: 1 · Repo Size: 259 KiB · Release Downloads: 62](repo-metrics.svg)
 
-[GitHub Traffic](https://github.com/lolo34dr/multitool/graphs/traffic) · [Releases](https://github.com/lolo34dr/multitool/releases)
+[Releases](https://github.com/lolo34dr/multitool/releases)
 
 <sub>Snapshot: 2026-12-01 · Source lines counted with cloc, excluding common dependency and build directories. Downloads count GitHub release assets.</sub>
 
